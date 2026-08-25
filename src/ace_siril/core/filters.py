@@ -77,9 +77,11 @@ def soft_knee_limit_signed(
         )
         return math.copysign(compressed, scalar)
     array = np.asarray(value)
-    magnitude = np.abs(array)
-    compressed = bounded_limit * (1.0 - np.exp(-((magnitude / bounded_limit) ** power)))
-    return (np.sign(array) * compressed).astype(np.float32)
+    array_magnitude = np.abs(array)
+    array_compressed = bounded_limit * (
+        1.0 - np.exp(-((array_magnitude / bounded_limit) ** power))
+    )
+    return (np.sign(array) * array_compressed).astype(np.float32)
 
 
 def soft_deadband_signed(
@@ -97,13 +99,13 @@ def soft_deadband_signed(
         ramp = float(smooth_step(0.0, threshold_value * 3.0 + EPSILON, softened))
         return math.copysign(softened * ramp, scalar)
     array = np.asarray(value)
-    magnitude = np.abs(array)
-    softened = np.maximum(0.0, magnitude - threshold_value)
+    array_magnitude = np.abs(array)
+    array_softened = np.maximum(0.0, array_magnitude - threshold_value)
     ramp_array = np.asarray(
-        smooth_step(0.0, threshold_value * 3.0 + EPSILON, softened),
+        smooth_step(0.0, threshold_value * 3.0 + EPSILON, array_softened),
         dtype=np.float32,
     )
-    return (np.sign(array) * softened * ramp_array).astype(np.float32)
+    return (np.sign(array) * array_softened * ramp_array).astype(np.float32)
 
 
 def _box_blur_axis(data: Float32Map, radius: int, axis: int) -> Float32Map:

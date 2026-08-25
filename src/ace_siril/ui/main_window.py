@@ -843,7 +843,7 @@ class AceWindow(QMainWindow):
         height, width, _ = image.shape
         image = np.ascontiguousarray(image)
         qimage = QImage(
-            image.data,
+            image.tobytes(),
             width,
             height,
             width * 3,
@@ -856,7 +856,7 @@ class AceWindow(QMainWindow):
         image = np.ascontiguousarray(np.asarray(rgba, dtype=np.uint8))
         height, width, _ = image.shape
         qimage = QImage(
-            image.data,
+            image.tobytes(),
             width,
             height,
             width * 4,

@@ -137,11 +137,14 @@ def compose_star_protection(
         box_blur(protection, softness) if fast else disk_blur(protection, softness)
     )
     protection = np.asarray(clamp01(protection), dtype=np.float32)
-    allowed = 1.0 - protection
+    allowed = np.asarray(1.0 - protection, dtype=np.float32)
     overall = advanced.factor("overall_protection_strength")
     if overall != 1:
-        allowed = 1.0 - np.clip(1.0 - allowed, 0.0, 1.0) * overall
-    allowed = np.clip(allowed, STAR_PROTECTION_FLOOR, 1.0).astype(np.float32)
+        allowed = np.asarray(
+            1.0 - np.clip(1.0 - allowed, 0.0, 1.0) * overall,
+            dtype=np.float32,
+        )
+    allowed = np.asarray(np.clip(allowed, STAR_PROTECTION_FLOOR, 1.0), dtype=np.float32)
     return StarProtectionMaps(protection, allowed, core, halo)
 
 

@@ -267,8 +267,12 @@ def build_texture_layers(
         )
         * tensor_gate
     )
-    hybrid_light = dog * np.clip(0.60 + 0.40 * tensor_gate, 0, 1)
-    hybrid_medium = dog * np.clip(0.35 + 0.65 * tensor_gate, 0, 1)
+    hybrid_light = np.asarray(
+        dog * np.clip(0.60 + 0.40 * tensor_gate, 0, 1), dtype=np.float32
+    )
+    hybrid_medium = np.asarray(
+        dog * np.clip(0.35 + 0.65 * tensor_gate, 0, 1), dtype=np.float32
+    )
     conservative_gate = np.clip(
         (0.28 + 0.72 * tensor_gate) * (0.70 + 0.30 * support), 0, 1
     )
@@ -280,8 +284,13 @@ def build_texture_layers(
         * conservative_gate
     )
     hybrid_high = np.asarray(
-        soft_limit_signed(dog * 1.20, TEXTURE_BANDPASS_SOFT_LIMIT), dtype=np.float32
-    ) * np.clip(0.45 + 0.55 * tensor_gate, 0, 1)
+        np.asarray(
+            soft_limit_signed(dog * 1.20, TEXTURE_BANDPASS_SOFT_LIMIT),
+            dtype=np.float32,
+        )
+        * np.clip(0.45 + 0.55 * tensor_gate, 0, 1),
+        dtype=np.float32,
+    )
     star_mask = (
         hybrid_star_mask(source, sat, sample_scale, fast)
         if build_star_mask
@@ -430,18 +439,27 @@ def _build_selected_texture_layers(
                 )
                 * tensor_gate
             )
-            hybrid_light = dog * np.clip(0.60 + 0.40 * tensor_gate, 0, 1)
+            hybrid_light = np.asarray(
+                dog * np.clip(0.60 + 0.40 * tensor_gate, 0, 1), dtype=np.float32
+            )
             if mode in {
                 TEXTURE_MODE_PRODUCT_MAP,
                 TEXTURE_MODE_PRODUCT_MAP_STARS,
                 TEXTURE_MODE_SAFE_PRODUCT_STARS,
                 TEXTURE_MODE_HIGH_PRODUCT_MAP,
             }:
-                hybrid_medium = dog * np.clip(0.35 + 0.65 * tensor_gate, 0, 1)
-                hybrid_high = np.asarray(
-                    soft_limit_signed(dog * 1.20, TEXTURE_BANDPASS_SOFT_LIMIT),
+                hybrid_medium = np.asarray(
+                    dog * np.clip(0.35 + 0.65 * tensor_gate, 0, 1),
                     dtype=np.float32,
-                ) * np.clip(0.45 + 0.55 * tensor_gate, 0, 1)
+                )
+                hybrid_high = np.asarray(
+                    np.asarray(
+                        soft_limit_signed(dog * 1.20, TEXTURE_BANDPASS_SOFT_LIMIT),
+                        dtype=np.float32,
+                    )
+                    * np.clip(0.45 + 0.55 * tensor_gate, 0, 1),
+                    dtype=np.float32,
+                )
             if mode in {
                 TEXTURE_MODE_PRODUCT_MAP_STARS,
                 TEXTURE_MODE_SAFE_PRODUCT_STARS,

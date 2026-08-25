@@ -189,10 +189,18 @@ def clarity_dual_zone(
     dark_weight = (
         dark_side * activity_gate * star_power * (1.0 - 0.82 * bright_restraint)
     )
-    bright_weight = np.clip(bright, 0.0, 1.0)
-    bright_weight = clarity_dual_zone_blur(bright_weight, 4)
-    midtone_weight = clarity_dual_zone_blur(np.clip(midtone_weight, 0.0, 1.0), 2)
-    dark_weight = clarity_dual_zone_blur(np.clip(dark_weight, 0.0, 1.0), 2)
+    bright_weight = np.asarray(np.clip(bright, 0.0, 1.0), dtype=np.float32)
+    bright_weight = np.asarray(
+        clarity_dual_zone_blur(bright_weight, 4), dtype=np.float32
+    )
+    midtone_weight = np.asarray(
+        clarity_dual_zone_blur(np.clip(midtone_weight, 0.0, 1.0), 2),
+        dtype=np.float32,
+    )
+    dark_weight = np.asarray(
+        clarity_dual_zone_blur(np.clip(dark_weight, 0.0, 1.0), 2),
+        dtype=np.float32,
+    )
     bright_risk = np.clip(bright_weight + 0.55 * high_luma * high_sat, 0.0, 1.0)
     raw_bright = 0.076 * value_scale * band_mid * bright_gain
     raw_mid = 0.070 * value_scale * band_mid

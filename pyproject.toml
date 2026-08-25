@@ -1,0 +1,56 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "astro-contrast-enhancer-siril"
+version = "0.1.0a1"
+description = "Unofficial non-commercial Siril port of Astro Contrast Enhancer"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "LicenseRef-Cosgroves-Cosmos-Non-Commercial"
+license-files = ["LICENSE.md"]
+authors = [{ name = "Bryan Duke" }]
+dependencies = [
+  "numpy",
+  "scipy",
+  "PyQt6",
+  "Pillow",
+]
+
+[project.scripts]
+ace-siril = "ace_siril.launcher:main"
+
+[project.optional-dependencies]
+dev = [
+  "astropy",
+  "hypothesis",
+  "mypy",
+  "pytest",
+  "pytest-qt",
+  "ruff",
+  "build",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["ace_siril*"]
+
+[tool.pytest.ini_options]
+addopts = "-ra"
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py39"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
+
+[tool.mypy]
+python_version = "3.9"
+packages = ["ace_siril"]
+ignore_missing_imports = true
+warn_return_any = false
+disallow_any_generics = false
+warn_unused_configs = true

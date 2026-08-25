@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "ace_reference": {
+    "version": "0.9.598",
+    "release_date": "2026-08-02",
+    "upstream_commit": "a72e4a652b932891e7debde3960b2d802c191997",
+    "package": "updates/AstroContrastEnhancer-0.9.598.zip",
+    "sha1": "7840c01253cd744fca8ce10bf0300e403720ac92",
+    "sha256": "01dfe095cbdec10c4d79482cab32d79649c874a7e3f595ac1b942f3f065da0b2"
+  },
+  "validation": {
+    "current_stage": "siril-first",
+    "pixinsight_status": "deferred-external-runner",
+    "allowed_current_claim": "Siril-tested",
+    "prohibited_current_claim": "quantitatively parity-validated",
+    "metric_implementation": "ace_siril.validation.compare_images",
+    "metrics": [
+      "mae",
+      "rmse",
+      "max_abs",
+      "ssim"
+    ]
+  },
+  "required_case_groups": [
+    "zero-recipe",
+    "texture-strengths-modes-scales",
+    "clarity-strengths-modes",
+    "dehaze-strengths-modes",
+    "star-and-halo-protection",
+    "background-highlight-dark-protection",
+    "combined-global-recipe",
+    "lasso-normal-inverted-feathered",
+    "overlapping-local-passes",
+    "odd-size-and-crop"
+  ],
+  "future_pixinsight_targets": {
+    "mean_absolute_error_max": 0.0002,
+    "p99_absolute_error_max": 0.001,
+    "maximum_absolute_error_max": 0.005,
+    "luminance_ssim_min": 0.999
+  }
+}

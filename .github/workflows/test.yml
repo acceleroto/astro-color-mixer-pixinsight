@@ -23,6 +23,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Install Linux Qt runtime libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y libegl1
+
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
@@ -47,7 +53,7 @@ jobs:
         run: ruff format --check .
 
       - name: Run mypy
-        run: mypy src
+        run: mypy --python-version "${{ matrix.python-version }}" src
 
       - name: Build package artifacts
         run: python -m build --sdist --wheel

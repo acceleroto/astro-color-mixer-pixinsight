@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "astro-contrast-enhancer-siril"
-version = "0.1.0a1"
+version = "0.1.0a2"
 description = "Unofficial non-commercial Siril port of Astro Contrast Enhancer"
 readme = "README.md"
 requires-python = ">=3.9"

@@ -85,6 +85,29 @@ QPushButton:disabled, QToolButton:disabled {{
     background-color: #373737;
     border-color: #494949;
 }}
+QToolButton[role="reset"] {{
+    color: #d2d2d2;
+    background-color: transparent;
+    border: 1px solid transparent;
+    padding: 0;
+    font-size: 14px;
+    font-weight: 600;
+}}
+QToolButton[role="reset"]:hover {{
+    color: {ACE_GOLD_BRIGHT};
+    background-color: #3d3a30;
+    border-color: {ACE_GOLD_MUTED};
+}}
+QToolButton[role="reset"]:pressed {{
+    color: {ACE_GOLD_BRIGHT};
+    background-color: #5d502c;
+    border-color: {ACE_GOLD};
+}}
+QToolButton[role="reset"]:disabled {{
+    color: #858585;
+    background-color: transparent;
+    border-color: transparent;
+}}
 QRadioButton::indicator:checked, QCheckBox::indicator:checked {{
     background-color: {ACE_GOLD};
     border: 1px solid {ACE_GOLD_BRIGHT};
@@ -94,6 +117,37 @@ QRadioButton::indicator, QCheckBox::indicator {{
     height: 10px;
     border: 1px solid #777777;
     background-color: #252525;
+}}
+QCheckBox:disabled {{
+    color: #858585;
+}}
+QCheckBox::indicator:disabled {{
+    background-color: #303030;
+    border-color: #555555;
+}}
+QCheckBox::indicator:checked:disabled {{
+    background-color: #4b4b4b;
+    border-color: #666666;
+}}
+QSpinBox::up-button, QDoubleSpinBox::up-button,
+QSpinBox::down-button, QDoubleSpinBox::down-button {{
+    subcontrol-origin: border;
+    width: 14px;
+    height: 9px;
+    background-color: #384047;
+    border-left: 1px solid #5b6267;
+}}
+QSpinBox::up-button, QDoubleSpinBox::up-button {{
+    subcontrol-position: top right;
+    border-bottom: 1px solid #5b6267;
+}}
+QSpinBox::down-button, QDoubleSpinBox::down-button {{
+    subcontrol-position: bottom right;
+}}
+QSpinBox::up-button:hover, QDoubleSpinBox::up-button:hover,
+QSpinBox::down-button:hover, QDoubleSpinBox::down-button:hover {{
+    background-color: #4a4634;
+    border-left-color: {ACE_GOLD_MUTED};
 }}
 QSlider::groove:horizontal {{
     height: 4px;
@@ -167,6 +221,30 @@ QProgressBar::chunk {{
 QStatusBar, QMenuBar, QMenu {{
     background-color: #272727;
     color: #d8d8d8;
+}}
+QScrollBar#aceOverlayScrollBar:vertical {{
+    background: transparent;
+    width: 10px;
+    margin: 1px 0;
+}}
+QScrollBar#aceOverlayScrollBar::handle:vertical {{
+    background: #666666;
+    border: 1px solid #858585;
+    border-radius: 4px;
+    min-height: 24px;
+    margin: 1px;
+}}
+QScrollBar#aceOverlayScrollBar::handle:vertical:hover {{
+    background: #929292;
+    border-color: #c0c0c0;
+}}
+QScrollBar#aceOverlayScrollBar::add-line:vertical,
+QScrollBar#aceOverlayScrollBar::sub-line:vertical,
+QScrollBar#aceOverlayScrollBar::add-page:vertical,
+QScrollBar#aceOverlayScrollBar::sub-page:vertical {{
+    background: transparent;
+    height: 0;
+    border: 0;
 }}
 QMenuBar::item:selected, QMenu::item:selected {{
     background-color: #5d502c;

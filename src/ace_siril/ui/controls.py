@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QPainter, QPen
+from PyQt6.QtCore import QPoint, Qt, pyqtSignal
+from PyQt6.QtGui import QColor, QPainter, QPen, QPolygon
 from PyQt6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -14,6 +14,9 @@ from PyQt6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
     QLabel,
+    QPushButton,
+    QScrollArea,
+    QScrollBar,
     QSizePolicy,
     QSlider,
     QSpinBox,
@@ -28,8 +31,118 @@ from ..models import AdvancedParameters
 from .theme import ACE_GOLD, ACE_GOLD_BRIGHT
 
 
+def _paint_spin_arrows(widget: QSpinBox | QDoubleSpinBox) -> None:
+    """Draw high-contrast arrows over the styled spin-box button regions."""
+
+    if widget.width() < 14 or widget.height() < 12:
+        return
+    painter = QPainter(widget)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    color = QColor("#d2d2d2" if widget.isEnabled() else "#858585")
+    painter.setPen(QPen(Qt.PenStyle.NoPen))
+    painter.setBrush(color)
+    center_x = widget.width() - 7
+    center_y = widget.height() // 2
+    upper_y = max(4, center_y // 2)
+    lower_y = min(widget.height() - 4, center_y + center_y // 2)
+    painter.drawPolygon(
+        QPolygon(
+            [
+                QPoint(center_x - 3, upper_y + 2),
+                QPoint(center_x + 3, upper_y + 2),
+                QPoint(center_x, upper_y - 3),
+            ]
+        )
+    )
+    painter.drawPolygon(
+        QPolygon(
+            [
+                QPoint(center_x - 3, lower_y - 2),
+                QPoint(center_x + 3, lower_y - 2),
+                QPoint(center_x, lower_y + 3),
+            ]
+        )
+    )
+    painter.end()
+
+
+class VisibleArrowSpinBox(QSpinBox):
+    """Integer spin box with visible up/down arrows."""
+
+    def paintEvent(self, event: Any) -> None:
+        super().paintEvent(event)
+        _paint_spin_arrows(self)
+
+
+class VisibleArrowDoubleSpinBox(QDoubleSpinBox):
+    """Decimal spin box with visible up/down arrows."""
+
+    def paintEvent(self, event: Any) -> None:
+        super().paintEvent(event)
+        _paint_spin_arrows(self)
+
+
+class OverlayScrollArea(QScrollArea):
+    """Scroll area whose vertical scrollbar overlays the viewport edge."""
+
+    _SCROLLBAR_WIDTH = 10
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        viewport = self.viewport()
+        if viewport is None:
+            raise RuntimeError("overlay scroll area has no viewport")
+        source_scrollbar = self.verticalScrollBar()
+        if source_scrollbar is None:
+            raise RuntimeError("overlay scroll area has no vertical scrollbar")
+        self._source_scrollbar = source_scrollbar
+        self._overlay_scrollbar = QScrollBar(Qt.Orientation.Vertical, viewport)
+        self._overlay_scrollbar.setObjectName("aceOverlayScrollBar")
+        self._overlay_scrollbar.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._overlay_scrollbar.hide()
+
+        source_scrollbar.rangeChanged.connect(self._sync_scrollbar)
+        source_scrollbar.valueChanged.connect(self._overlay_scrollbar.setValue)
+        self._overlay_scrollbar.valueChanged.connect(source_scrollbar.setValue)
+
+    def _sync_scrollbar(
+        self, minimum: int | None = None, maximum: int | None = None
+    ) -> None:
+        if minimum is None:
+            minimum = self._source_scrollbar.minimum()
+        if maximum is None:
+            maximum = self._source_scrollbar.maximum()
+        self._overlay_scrollbar.setRange(minimum, maximum)
+        self._overlay_scrollbar.setPageStep(self._source_scrollbar.pageStep())
+        self._overlay_scrollbar.setSingleStep(self._source_scrollbar.singleStep())
+        self._overlay_scrollbar.setValue(self._source_scrollbar.value())
+        self._position_scrollbar()
+        self._overlay_scrollbar.setVisible(self._source_scrollbar.maximum() > 0)
+
+    def _position_scrollbar(self) -> None:
+        viewport = self.viewport()
+        if viewport is None:
+            return
+        width = min(self._SCROLLBAR_WIDTH, max(0, viewport.width()))
+        self._overlay_scrollbar.setGeometry(
+            max(0, viewport.width() - width),
+            0,
+            width,
+            viewport.height(),
+        )
+        self._overlay_scrollbar.raise_()
+
+    def resizeEvent(self, event: Any) -> None:
+        super().resizeEvent(event)
+        self._sync_scrollbar()
+
+
 class CenterTickSlider(QSlider):
-    """Horizontal slider with an always-visible zero-position marker."""
+    """Horizontal slider with quarter-step and center tick markers."""
+
+    _MINOR_TICK_INTERVAL = 25
+    _MAJOR_TICK_INTERVAL = 50
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -59,19 +172,42 @@ class CenterTickSlider(QSlider):
         available = style.pixelMetric(
             QStyle.PixelMetric.PM_SliderSpaceAvailable, option, self
         )
-        position = QStyle.sliderPositionFromValue(
+        tick_interval = self.tickInterval()
+        if tick_interval <= 0:
+            return
+        painter = QPainter(self)
+        first_tick = self.minimum() + (-self.minimum() % tick_interval)
+        last_tick = self.maximum() - (self.maximum() % tick_interval)
+        end_y = self.height() - 2
+        for tick_value in range(first_tick, last_tick + 1, tick_interval):
+            if tick_value == 0:
+                continue
+            position = QStyle.sliderPositionFromValue(
+                self.minimum(),
+                self.maximum(),
+                tick_value,
+                available,
+                option.upsideDown,
+            )
+            x = slider_length // 2 + position
+            major = tick_value % self._MAJOR_TICK_INTERVAL == 0
+            width = 2 if major else 1
+            height = 7 if major else 5
+            start_y = max(groove.bottom() + 2, end_y - height + 1)
+            painter.setPen(QPen(QColor("#a7a7a7"), width))
+            painter.drawLine(x, start_y, x, end_y)
+
+        zero_position = QStyle.sliderPositionFromValue(
             self.minimum(),
             self.maximum(),
             0,
             available,
             option.upsideDown,
         )
-        x = slider_length // 2 + position
-        start_y = max(groove.bottom() + 2, self.height() - 10)
-        end_y = self.height() - 2
-        painter = QPainter(self)
+        zero_x = slider_length // 2 + zero_position
+        zero_start_y = max(groove.bottom() + 2, self.height() - 10)
         painter.setPen(QPen(QColor(ACE_GOLD_BRIGHT), 2))
-        painter.drawLine(x, start_y, x, end_y)
+        painter.drawLine(zero_x, zero_start_y, zero_x, end_y)
         painter.end()
 
 
@@ -137,6 +273,7 @@ class ParameterControl(QWidget):
         self.reset_button = QToolButton(self)
         self.reset_button.setText("↺")
         self.reset_button.setAutoRaise(True)
+        self.reset_button.setProperty("role", "reset")
         self.reset_button.setFixedSize(24, 22)
         self.reset_button.setToolTip(f"Reset {title} to {value}")
         title_row.addWidget(self.reset_button)
@@ -158,11 +295,11 @@ class ParameterControl(QWidget):
         self.slider.setRange(minimum, maximum)
         self.slider.setValue(value)
         self.slider.setTickPosition(QSlider.TickPosition.TicksBelow)
-        self.slider.setTickInterval(max(1, max(abs(minimum), abs(maximum))))
+        self.slider.setTickInterval(CenterTickSlider._MINOR_TICK_INTERVAL)
         self.slider.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
         )
-        self.number = QSpinBox(self)
+        self.number = VisibleArrowSpinBox(self)
         self.number.setRange(minimum, maximum)
         self.number.setValue(value)
         self.number.setFixedWidth(60)
@@ -232,18 +369,23 @@ class AdvancedPanel(QWidget):
     ) -> None:
         super().__init__(parent)
         self._restoring = False
-        self.toggle_button = QToolButton(self)
-        self.toggle_button.setText("Advanced settings")
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.setMaximumWidth(266)
+        self.toggle_button = QPushButton("Advanced settings  ▶", self)
         self.toggle_button.setCheckable(True)
         self.toggle_button.setChecked(False)
-        self.toggle_button.setToolButtonStyle(
-            Qt.ToolButtonStyle.ToolButtonTextBesideIcon
+        self.toggle_button.setSizePolicy(
+            QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed
         )
-        self.toggle_button.setArrowType(Qt.ArrowType.RightArrow)
+        self.toggle_button.setFixedWidth(180)
         self.toggle_button.toggled.connect(self._toggle_body)
 
         self.body = QWidget(self)
         self.body.setVisible(False)
+        self.body.setMinimumWidth(0)
+        self.body.setSizePolicy(
+            QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred
+        )
         grid = QGridLayout(self.body)
         grid.setContentsMargins(8, 3, 8, 6)
         grid.setHorizontalSpacing(8)
@@ -252,7 +394,7 @@ class AdvancedPanel(QWidget):
         for index, (name, label_text) in enumerate(self._PERCENT_FIELDS):
             label = QLabel(label_text, self.body)
             label.setProperty("role", "muted")
-            spin = QDoubleSpinBox(self.body)
+            spin = VisibleArrowDoubleSpinBox(self.body)
             spin.setRange(50.0, 150.0)
             spin.setSingleStep(1.0)
             spin.setDecimals(0)
@@ -260,10 +402,8 @@ class AdvancedPanel(QWidget):
             spin.setFixedWidth(76)
             spin.setAlignment(Qt.AlignmentFlag.AlignRight)
             self._spins[name] = spin
-            column = index // 8
-            row = index % 8
-            grid.addWidget(label, row, column * 2)
-            grid.addWidget(spin, row, column * 2 + 1)
+            grid.addWidget(label, index, 0)
+            grid.addWidget(spin, index, 1)
             spin.valueChanged.connect(self._emit_changed)
 
         response_label = QLabel("Clarity response", self.body)
@@ -274,22 +414,28 @@ class AdvancedPanel(QWidget):
         self.clarity_response.addItem("Strong", "strong")
         self.clarity_response.setFixedWidth(104)
         self.clarity_response.currentIndexChanged.connect(self._emit_changed)
-        grid.addWidget(response_label, 8, 0)
-        grid.addWidget(self.clarity_response, 8, 1)
+        response_row = len(self._PERCENT_FIELDS)
+        grid.addWidget(response_label, response_row, 0)
+        grid.addWidget(self.clarity_response, response_row, 1)
         grid.setColumnStretch(0, 1)
-        grid.setColumnStretch(2, 1)
+
+        self.header_layout = QHBoxLayout()
+        self.header_layout.setContentsMargins(0, 0, 0, 0)
+        self.header_layout.setSpacing(4)
+        self.header_layout.setAlignment(Qt.AlignmentFlag.AlignLeft)
+        self.header_layout.addWidget(self.toggle_button)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 2, 0, 0)
         layout.setSpacing(1)
-        layout.addWidget(self.toggle_button)
+        layout.addLayout(self.header_layout)
         layout.addWidget(self.body)
         self.set_values(values or AdvancedParameters(), emit=False)
 
     def _toggle_body(self, expanded: bool) -> None:
         self.body.setVisible(expanded)
-        self.toggle_button.setArrowType(
-            Qt.ArrowType.DownArrow if expanded else Qt.ArrowType.RightArrow
+        self.toggle_button.setText(
+            "Advanced settings  ▼" if expanded else "Advanced settings  ▶"
         )
 
     def _emit_changed(self) -> None:
@@ -339,7 +485,10 @@ def make_checkbox(
 __all__ = [
     "AdvancedPanel",
     "CenterTickSlider",
+    "OverlayScrollArea",
     "ParameterControl",
     "SectionPanel",
+    "VisibleArrowDoubleSpinBox",
+    "VisibleArrowSpinBox",
     "make_checkbox",
 ]

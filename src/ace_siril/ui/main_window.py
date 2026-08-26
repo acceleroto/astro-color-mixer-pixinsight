@@ -13,6 +13,7 @@ from PyQt6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QFileDialog,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QMainWindow,
@@ -21,8 +22,8 @@ from PyQt6.QtWidgets import (
     QPushButton,
     QRadioButton,
     QScrollArea,
+    QSizePolicy,
     QSlider,
-    QSpinBox,
     QSplitter,
     QStatusBar,
     QTabBar,
@@ -52,7 +53,13 @@ from ..workflow import (
     ProgressEvent,
     apply_recipe,
 )
-from .controls import AdvancedPanel, ParameterControl, SectionPanel
+from .controls import (
+    AdvancedPanel,
+    OverlayScrollArea,
+    ParameterControl,
+    SectionPanel,
+    VisibleArrowSpinBox,
+)
 from .pass_viewer import PassViewer
 from .preview_canvas import PreviewCanvas
 from .state import EditorState
@@ -150,7 +157,7 @@ class AceWindow(QMainWindow):
         body.setStretchFactor(0, 0)
         body.setStretchFactor(1, 1)
         body.setStretchFactor(2, 0)
-        body.setSizes([290, 760, 290])
+        body.setSizes([290, 805, 245])
         root.addWidget(body, 1)
 
         action_bar = QHBoxLayout()
@@ -192,29 +199,58 @@ class AceWindow(QMainWindow):
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
         top.setSpacing(8)
-        logo = QLabel("ACE", header.body)
-        logo.setProperty("role", "gold")
-        logo.setStyleSheet(
-            f"font-size: 22px; font-weight: 800; color: {ACE_GOLD_BRIGHT};"
-        )
         title_column = QVBoxLayout()
         title_column.setContentsMargins(0, 0, 0, 0)
         title_column.setSpacing(0)
+        title_line = QHBoxLayout()
+        title_line.setContentsMargins(0, 0, 0, 0)
+        title_line.setSpacing(0)
+        title_line.setAlignment(Qt.AlignmentFlag.AlignLeft)
         title = QLabel("Astro Contrast Enhancer", header.body)
         title.setProperty("role", "gold")
         title.setStyleSheet("font-size: 16px; font-weight: 700;")
+        title.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
+        title_metadata = QLabel(
+            (
+                f"  •  ACE for Siril {__version_label__}  •  "
+                "Port by Bryan Duke  •  "
+                f'<a href="https://acceleroto.com" '
+                f'style="color: {ACE_GOLD_BRIGHT};">acceleroto.com</a>  •  '
+                f"ACE reference {ACE_REFERENCE_VERSION}"
+            ),
+            header.body,
+        )
+        title_metadata.setProperty("role", "muted")
+        title_metadata.setTextFormat(Qt.TextFormat.RichText)
+        title_metadata.setTextInteractionFlags(
+            Qt.TextInteractionFlag.LinksAccessibleByMouse
+            | Qt.TextInteractionFlag.LinksAccessibleByKeyboard
+        )
+        title_metadata.setOpenExternalLinks(True)
+        title_metadata.setSizePolicy(
+            QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed
+        )
         subtitle = QLabel(
             (
                 "Multi-scale local contrast for astrophotography  •  "
-                f"ACE reference {ACE_REFERENCE_VERSION}  •  "
-                f"ACE for Siril {__version_label__}"
+                "Original ACE project author: Patrick A. Cosgrove  •  "
+                f'<a href="https://cosgrovescosmos.com" '
+                f'style="color: {ACE_GOLD_BRIGHT};">cosgrovescosmos.com</a>'
             ),
             header.body,
         )
         subtitle.setProperty("role", "muted")
-        title_column.addWidget(title)
+        subtitle.setTextFormat(Qt.TextFormat.RichText)
+        subtitle.setTextInteractionFlags(
+            Qt.TextInteractionFlag.LinksAccessibleByMouse
+            | Qt.TextInteractionFlag.LinksAccessibleByKeyboard
+        )
+        subtitle.setOpenExternalLinks(True)
+        subtitle.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        title_line.addWidget(title)
+        title_line.addWidget(title_metadata)
+        title_column.addLayout(title_line)
         title_column.addWidget(subtitle)
-        top.addWidget(logo)
         top.addLayout(title_column)
         top.addStretch(1)
 
@@ -222,7 +258,7 @@ class AceWindow(QMainWindow):
         mode_layout = QHBoxLayout(mode_box)
         mode_layout.setContentsMargins(4, 1, 4, 1)
         mode_layout.setSpacing(7)
-        mode_label = QLabel("Input:", mode_box)
+        mode_label = QLabel("Mode:", mode_box)
         mode_label.setProperty("role", "muted")
         self.starless_radio = QRadioButton("Starless", mode_box)
         self.stars_radio = QRadioButton("Stars Present", mode_box)
@@ -241,37 +277,12 @@ class AceWindow(QMainWindow):
         mode_layout.addWidget(self.stars_radio)
         top.addWidget(mode_box)
 
-        dimensions = QLabel(self._dimensions_text(), header.body)
-        dimensions.setProperty("role", "muted")
-        self.dimensions_label = dimensions
-        top.addWidget(dimensions)
-        self.reset_button = QPushButton("Reset", header.body)
-        self.reset_button.setToolTip("Reset the complete ACE recipe")
-        self.reset_button.clicked.connect(self._reset_controls)
-        top.addWidget(self.reset_button)
         about = QPushButton("About", header.body)
         about.clicked.connect(self._show_about)
         top.addWidget(about)
         header.body_layout.addLayout(top)
+        header.setMinimumHeight(48)
 
-        target_row = QHBoxLayout()
-        target_row.setContentsMargins(0, 2, 0, 0)
-        target_label = QLabel("Target", header.body)
-        target_label.setProperty("role", "gold")
-        self.target_combo = QComboBox(header.body)
-        self.target_combo.addItem(self.source.identity.view_id)
-        self.target_combo.setCurrentIndex(0)
-        self.target_combo.setToolTip("Active Siril image captured for this session")
-        self.target_combo.setEnabled(False)
-        target_row.addWidget(target_label)
-        target_row.addWidget(self.target_combo, 1)
-        target_row.addWidget(
-            QLabel(
-                "Settings are rebuilt from the original source for Apply",
-                header.body,
-            )
-        )
-        header.body_layout.addLayout(target_row)
         self.starless_radio.toggled.connect(self._on_protection_changed)
         self.stars_radio.toggled.connect(self._on_protection_changed)
         return header
@@ -316,6 +327,19 @@ class AceWindow(QMainWindow):
             control.valueChanged.connect(self._on_effect_changed)
         self.advanced_panel = AdvancedPanel(parent=content)
         self.advanced_panel.changed.connect(self._on_advanced_changed)
+        self.reset_button = QPushButton("Reset", content)
+        self.reset_button.setToolTip("Reset the complete ACE recipe")
+        self.reset_button.setSizePolicy(
+            QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed
+        )
+        button_height = max(
+            self.reset_button.sizeHint().height(),
+            self.advanced_panel.toggle_button.sizeHint().height(),
+        )
+        self.reset_button.setFixedHeight(button_height)
+        self.advanced_panel.toggle_button.setFixedHeight(button_height)
+        self.reset_button.clicked.connect(self._reset_controls)
+        self.advanced_panel.header_layout.insertWidget(0, self.reset_button)
         enhancement.addWidget(self.advanced_panel)
         layout.addWidget(self.enhancement_panel)
 
@@ -374,7 +398,7 @@ class AceWindow(QMainWindow):
         self.feather_slider.setValue(75)
         self.feather_slider.setTickPosition(QSlider.TickPosition.TicksBelow)
         self.feather_slider.setTickInterval(25)
-        self.feather_input = QSpinBox(content)
+        self.feather_input = VisibleArrowSpinBox(content)
         self.feather_input.setRange(0, 150)
         self.feather_input.setValue(75)
         self.feather_input.setSuffix(" px")
@@ -440,13 +464,26 @@ class AceWindow(QMainWindow):
         for tab in PREVIEW_TABS:
             self.preview_tabs.addTab(tab)
         self.preview_tabs.currentChanged.connect(self._on_preview_tab_changed)
-        toolbar.addWidget(self.preview_tabs, 1)
+        self.preview_tabs.setSizePolicy(
+            QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed
+        )
+        toolbar.addWidget(self.preview_tabs)
+        toolbar.addStretch(1)
+        self.cancel_button = QPushButton("Cancel preview", panel)
+        self.cancel_button.setFixedWidth(self.cancel_button.sizeHint().width())
+        self.cancel_button.setToolTip("Cancel the current preview render")
+        self.cancel_button.setEnabled(False)
+        self.cancel_button.clicked.connect(self._cancel_current_operation)
+        toolbar.addWidget(self.cancel_button)
         self.preview_button = QPushButton("Refresh", panel)
         self.preview_button.setToolTip("Render the current recipe now")
         self.preview_button.clicked.connect(self._request_preview)
         toolbar.addWidget(self.preview_button)
         self.before_after_button = QPushButton("Before", panel)
         self.before_after_button.setCheckable(True)
+        self.before_after_button.setFixedWidth(
+            self.before_after_button.sizeHint().width()
+        )
         self.before_after_button.setToolTip(
             "Toggle the source image and current result"
         )
@@ -469,14 +506,23 @@ class AceWindow(QMainWindow):
         )
         layout.addWidget(self.preview_canvas, 1)
 
-        zoom_controls = QHBoxLayout()
-        zoom_controls.setContentsMargins(0, 0, 0, 0)
+        zoom_controls = QWidget(panel)
+        zoom_controls.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+        )
+        zoom_controls_layout = QGridLayout(zoom_controls)
+        zoom_controls_layout.setContentsMargins(0, 0, 0, 0)
+        zoom_controls_layout.setSpacing(0)
+        zoom_group = QWidget(zoom_controls)
+        zoom_group_layout = QHBoxLayout(zoom_group)
+        zoom_group_layout.setContentsMargins(0, 0, 0, 0)
+        zoom_group_layout.setSpacing(3)
         self.zoom_out_button = QPushButton("−", panel)
         self.zoom_fit_button = QPushButton("Fit", panel)
         self.zoom_one_button = QPushButton("1:1", panel)
         self.zoom_in_button = QPushButton("+", panel)
-        self.zoom_readout = QLabel("Fit", panel)
-        self.cursor_readout = QLabel("", panel)
+        self.zoom_readout = QLabel("Fit", zoom_group)
+        self.cursor_readout = QLabel("", zoom_controls)
         for button in (
             self.zoom_out_button,
             self.zoom_fit_button,
@@ -491,18 +537,29 @@ class AceWindow(QMainWindow):
         self.zoom_fit_button.setToolTip("Fit preview to window")
         self.zoom_one_button.setToolTip("Display source pixels at 100%")
         self.zoom_in_button.setToolTip("Zoom in")
-        self.zoom_readout.setMinimumWidth(78)
+        self.zoom_readout.setFixedWidth(78)
         self.zoom_readout.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.cursor_readout.setProperty("role", "muted")
-        zoom_controls.addStretch(1)
-        zoom_controls.addWidget(self.zoom_out_button)
-        zoom_controls.addWidget(self.zoom_fit_button)
-        zoom_controls.addWidget(self.zoom_one_button)
-        zoom_controls.addWidget(self.zoom_in_button)
-        zoom_controls.addWidget(self.zoom_readout)
-        zoom_controls.addWidget(self.cursor_readout)
-        zoom_controls.addStretch(1)
-        layout.addLayout(zoom_controls)
+        self.cursor_readout.setAlignment(
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+        )
+        self.cursor_readout.setSizePolicy(
+            QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed
+        )
+        self.cursor_readout.setVisible(False)
+        zoom_group_layout.addWidget(self.zoom_out_button)
+        zoom_group_layout.addWidget(self.zoom_fit_button)
+        zoom_group_layout.addWidget(self.zoom_one_button)
+        zoom_group_layout.addWidget(self.zoom_in_button)
+        zoom_group_layout.addWidget(self.zoom_readout)
+        zoom_controls_layout.addWidget(zoom_group, 0, 0, Qt.AlignmentFlag.AlignCenter)
+        zoom_controls_layout.addWidget(
+            self.cursor_readout,
+            0,
+            0,
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+        )
+        layout.addWidget(zoom_controls)
         self.zoom_out_button.clicked.connect(self.preview_canvas.zoom_out)
         self.zoom_fit_button.clicked.connect(self.preview_canvas.reset_view)
         self.zoom_one_button.clicked.connect(self._zoom_one_to_one)
@@ -552,9 +609,6 @@ class AceWindow(QMainWindow):
         ):
             protection_layout.addWidget(checkbox)
             checkbox.stateChanged.connect(self._on_protection_changed)
-        self.protection_status_label = QLabel("BG on  |  Stars off", content)
-        self.protection_status_label.setProperty("role", "muted")
-        protection_layout.addWidget(self.protection_status_label)
         layout.addWidget(protection_panel)
 
         local_edit_panel = SectionPanel("Local Edit", content)
@@ -596,16 +650,11 @@ class AceWindow(QMainWindow):
         self.apply_button = self.save_new_button
         layout.addWidget(output)
         layout.addStretch(1)
-
-        self.cancel_button = QPushButton("Cancel", content)
-        self.cancel_button.setVisible(False)
-        self.cancel_button.clicked.connect(self._cancel_current_operation)
-        layout.addWidget(self.cancel_button)
         return scroll
 
     @staticmethod
     def _scroll_sidebar(parent: QWidget) -> tuple[QScrollArea, QWidget, QVBoxLayout]:
-        scroll = QScrollArea(parent)
+        scroll = OverlayScrollArea(parent)
         scroll.setWidgetResizable(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         content = QWidget(scroll)
@@ -780,7 +829,12 @@ class AceWindow(QMainWindow):
     def _set_busy(self, busy: bool) -> None:
         self._progress_bar.setVisible(busy)
         if hasattr(self, "cancel_button"):
-            self.cancel_button.setVisible(bool(busy or self._apply_in_progress))
+            if self._apply_in_progress:
+                self.cancel_button.setText("Cancel apply")
+                self.cancel_button.setToolTip("Cancel the final apply render")
+            else:
+                self.cancel_button.setText("Cancel preview")
+                self.cancel_button.setToolTip("Cancel the current preview render")
             self.cancel_button.setEnabled(
                 bool(
                     busy
@@ -1001,6 +1055,7 @@ class AceWindow(QMainWindow):
 
     def _on_source_position_changed(self, point: LassoPoint) -> None:
         self.cursor_readout.setText(f"x {point.x:.0f}  y {point.y:.0f}")
+        self.cursor_readout.setVisible(True)
 
     def _show_zoom(self, zoom: float) -> None:
         percent = self.preview_canvas.zoom_percent
@@ -1057,15 +1112,6 @@ class AceWindow(QMainWindow):
         self.halo_protection_checkbox.setEnabled(
             stars and self.star_protection_checkbox.isChecked()
         )
-        background = (
-            "BG on" if self.background_protection_checkbox.isChecked() else "BG off"
-        )
-        stars_text = (
-            "Stars on"
-            if stars and self.star_protection_checkbox.isChecked()
-            else "Stars off"
-        )
-        self.protection_status_label.setText(f"{background}  |  {stars_text}")
 
     def _sync_from_state(self) -> None:
         params = self.editor_state.visible_params
@@ -1462,10 +1508,6 @@ class AceWindow(QMainWindow):
             f"Loaded | {self.source.identity.view_id} | {width} × {height} "
             f"| RGB{channels}"
         )
-
-    def _dimensions_text(self) -> str:
-        height, width, _ = self.source.rgb.shape
-        return f"{width} × {height}"
 
     def _show_about(self) -> None:
         QMessageBox.information(

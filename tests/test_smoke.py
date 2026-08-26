@@ -3,8 +3,8 @@ from ace_siril.models import ACE_REFERENCE_VERSION
 
 
 def test_version_is_alpha_release_version() -> None:
-    assert __version__ == "0.1.0a1"
-    assert __version_label__ == "0.1.0-alpha.1"
+    assert __version__ == "0.1.0a2"
+    assert __version_label__ == "0.1.0-alpha.2"
 
 
 def test_current_ace_reference_is_migrated_version() -> None:

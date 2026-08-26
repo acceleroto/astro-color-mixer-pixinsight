@@ -32,6 +32,24 @@ follow [the installation guide](docs/siril-installation.md). The current
 non-commercial license is not an OSI-approved open-source license, so the port
 does not target Siril's official open-source script repository.
 
+## Install in Siril
+
+1. Download the `ACE-for-Siril-0.1.0-alpha.1.zip` package and its `.sha256`
+   checksum from the [GitHub Release](https://github.com/acceleroto/astro-color-mixer-pixinsight/releases/tag/v0.1.0-alpha.1).
+2. Verify the checksum, then extract the package into a user-owned directory.
+   Keep `Acceleroto/ACE for Siril.py` beside the
+   `Acceleroto/ace_siril/` package directory.
+3. In Siril, open Preferences and add the directory containing `Acceleroto`
+   under **Script Storage Directories**. Refresh the script list or restart
+   Siril if necessary.
+4. Launch **Python Scripts → Acceleroto → ACE for Siril**.
+
+Siril runs the launcher internally; you do not need to compile the files or
+manually enter a `pyscript` command. The first launch may install SciPy,
+PyQt6, and Pillow through Siril's Python environment. See the
+[full installation guide](docs/siril-installation.md) for checksum, update,
+rollback, and compatibility details.
+
 See `docs/siril-installation.md`, `docs/siril-development.md`,
 `docs/performance.md`, `docs/ui-parity.md`, and
 `docs/validation-strategy.md` for installation, host-contract, UI scope,

@@ -4,10 +4,12 @@
 
 This `siril-port` branch is the development home for an unofficial, non-commercial Python port of Patrick A. Cosgrove's Astro Contrast Enhancer (ACE) for [Siril](https://siril.org/).
 
-The first public release is `0.1.0-alpha.1`, targeting ACE 0.9.600. It has
-been manually exercised in Siril 1.4.4 on macOS. Siril 1.5.x, Linux, and
-Windows remain unverified, and this project does not claim quantitative
-PixInsight parity.
+The current public release is `0.1.0-alpha.2`, targeting ACE 0.9.600. Alpha 2
+adds the refined ACE-style Qt interface, stable sidebar sizing, local pass
+scrolling, clearer protection controls, and improved preview and cancellation
+controls. It has been manually exercised in Siril 1.4.4 on macOS. Siril 1.5.x,
+Linux, and Windows remain unverified, and this project does not claim
+quantitative PixInsight parity.
 
 ## Branches
 
@@ -29,15 +31,15 @@ parity-validated** without measured external outputs.
 ## Distribution
 
 This project is distributed independently through GitHub Releases. Download
-the `ACE-for-Siril-0.1.0-alpha.1.zip` artifact and its `.sha256` checksum, then
+the `ACE-for-Siril-0.1.0-alpha.2.zip` artifact and its `.sha256` checksum, then
 follow [the installation guide](docs/siril-installation.md). The current
 non-commercial license is not an OSI-approved open-source license, so the port
 does not target Siril's official open-source script repository.
 
 ## Install in Siril
 
-1. Download the `ACE-for-Siril-0.1.0-alpha.1.zip` package and its `.sha256`
-   checksum from the [GitHub Release](https://github.com/acceleroto/astro-color-mixer-pixinsight/releases/tag/v0.1.0-alpha.1).
+1. Download the `ACE-for-Siril-0.1.0-alpha.2.zip` package and its `.sha256`
+   checksum from the [GitHub Release](https://github.com/acceleroto/astro-color-mixer-pixinsight/releases/tag/v0.1.0-alpha.2).
 2. Verify the checksum, then extract the package into a user-owned directory.
    Keep `Acceleroto/ACE for Siril.py` beside the
    `Acceleroto/ace_siril/` package directory.

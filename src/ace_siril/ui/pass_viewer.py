@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import pyqtSignal
+from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -22,7 +22,7 @@ def _effect_summary(local: LocalPass) -> str:
         ("C", local.params.clarity),
         ("D", local.params.dehaze),
     )
-    return "  ".join(f"{name}{value:+d}" for name, value in values if value)
+    return " ".join(f"{name}{value:+d}" for name, value in values if value)
 
 
 class PassViewer(SectionPanel):
@@ -39,7 +39,11 @@ class PassViewer(SectionPanel):
         self.count_label = QLabel("Global | 0 locals", self.body)
         self.count_label.setProperty("role", "muted")
         self.list_widget = QListWidget(self.body)
-        self.list_widget.setMinimumHeight(92)
+        self.list_widget.setFixedHeight(150)
+        self.list_widget.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        )
+        self.list_widget.setTextElideMode(Qt.TextElideMode.ElideRight)
         self.list_widget.setToolTip(
             "Global settings are followed by local passes in replay order"
         )
@@ -78,7 +82,7 @@ class PassViewer(SectionPanel):
             for index, local in enumerate(passes, start=1):
                 summary = _effect_summary(local) or "neutral"
                 item = QListWidgetItem(
-                    f"Local {index}  •  {summary}  •  {local.lasso.feather:.0f}px"
+                    f"Local {index} • {summary} • {local.lasso.feather:.0f}px"
                 )
                 item.setToolTip(
                     f"Local pass {index}; {len(local.lasso.points)} lasso points"

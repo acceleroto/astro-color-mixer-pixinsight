@@ -2,6 +2,13 @@
 
 All notable changes to the Siril port will be documented here.
 
+## 0.1.0-alpha.2 - 2026-08-26
+
+- Refined the Qt interface with stable sidebar sizing, local pass scrolling,
+  clearer protection controls, and a fixed preview footer.
+- Improved slider tick detail, reset and cancellation controls, spin-box
+  arrows, header attribution links, and general ACE-style visual polish.
+
 ## 0.1.0-alpha.1 - 2026-08-25
 
 - Established the `siril-port` development branch.

@@ -10,9 +10,18 @@ import pytest
 
 pytest.importorskip("PyQt6")
 
-from PyQt6.QtCore import QEvent, QPointF, Qt
+from PyQt6.QtCore import QEvent, QPoint, QPointF, Qt
 from PyQt6.QtGui import QMouseEvent, QPixmap
-from PyQt6.QtWidgets import QApplication, QMessageBox, QSlider
+from PyQt6.QtWidgets import (
+    QApplication,
+    QLabel,
+    QMessageBox,
+    QScrollArea,
+    QScrollBar,
+    QSizePolicy,
+    QSlider,
+    QSplitter,
+)
 
 import ace_siril.qt_ui as qt_ui
 from ace_siril.models import (
@@ -41,10 +50,64 @@ def test_qt_window_binds_controls_and_shuts_down_worker() -> None:
     assert window.clarity_slider.maximum() == 150
     assert window.dehaze_slider.minimum() == -100
     assert window.texture_slider.tickPosition() == QSlider.TickPosition.TicksBelow
-    assert window.texture_slider.tickInterval() == 100
-    assert window.clarity_slider.tickInterval() == 150
+    assert window.texture_slider.tickInterval() == 25
+    assert window.clarity_slider.tickInterval() == 25
+    assert window.dehaze_slider.tickInterval() == 25
     assert window.texture_slider.minimumHeight() >= 26
     assert window.texture_slider.width() > window.texture_input.width()
+    assert window.reset_button.text() == "Reset"
+    assert window.advanced_panel.header_layout.indexOf(window.reset_button) == 0
+    assert (
+        window.advanced_panel.header_layout.indexOf(window.advanced_panel.toggle_button)
+        == 1
+    )
+    assert window.advanced_panel.toggle_button.text() == "Advanced settings  ▶"
+    assert window.reset_button.height() == window.advanced_panel.toggle_button.height()
+    assert window.cancel_button.text() == "Cancel preview"
+    window._set_busy(False)
+    assert window.cancel_button.isVisible()
+    assert not window.cancel_button.isEnabled()
+    assert not hasattr(window, "target_combo")
+    assert not hasattr(window, "dimensions_label")
+    assert any(label.text() == "Mode:" for label in window.findChildren(QLabel))
+    assert not any(label.text() == "Input:" for label in window.findChildren(QLabel))
+    assert window.texture_control.reset_button.property("role") == "reset"
+    assert window.pass_viewer.list_widget.minimumHeight() == 150
+    assert window.pass_viewer.list_widget.maximumHeight() == 150
+    splitter = window.findChild(QSplitter)
+    assert splitter is not None
+    left_sidebar = splitter.widget(0)
+    assert isinstance(left_sidebar, QScrollArea)
+    left_sidebar_width = left_sidebar.width()
+    enhancement_width = window.enhancement_panel.width()
+    texture_control_width = window.texture_control.width()
+    overlay_scrollbar = left_sidebar.findChild(QScrollBar, "aceOverlayScrollBar")
+    assert overlay_scrollbar is not None
+    assert not overlay_scrollbar.isVisible()
+    window.advanced_panel.toggle_button.click()
+    application.processEvents()
+    assert window.advanced_panel.toggle_button.text() == "Advanced settings  ▼"
+    assert window.reset_button.height() == window.advanced_panel.toggle_button.height()
+    assert left_sidebar.width() == left_sidebar_width
+    assert window.enhancement_panel.width() == enhancement_width
+    assert window.texture_control.width() == texture_control_width
+    assert window.advanced_panel.width() <= left_sidebar.width()
+    assert window.advanced_panel.body.width() <= left_sidebar.width()
+    assert overlay_scrollbar.isVisible()
+    assert overlay_scrollbar.maximum() == left_sidebar.verticalScrollBar().maximum()
+    overlay_scrollbar.setValue(overlay_scrollbar.maximum())
+    application.processEvents()
+    assert left_sidebar.verticalScrollBar().value() == overlay_scrollbar.maximum()
+    local_status_rect = window.local_status_label.rect()
+    local_status_rect.moveTopLeft(
+        window.local_status_label.mapTo(left_sidebar.viewport(), QPoint(0, 0))
+    )
+    assert local_status_rect.intersects(left_sidebar.viewport().rect())
+    left_sidebar.verticalScrollBar().setValue(0)
+    application.processEvents()
+    assert overlay_scrollbar.value() == 0
+    window.advanced_panel.toggle_button.click()
+    assert window.advanced_panel.toggle_button.text() == "Advanced settings  ▶"
     assert window.close_button.text() == "Close"
     assert window.apply_current_button.text() == "Apply"
     assert window.apply_current_button.x() > window.close_button.x()
@@ -58,10 +121,81 @@ def test_qt_window_binds_controls_and_shuts_down_worker() -> None:
     window.texture_input.setValue(-17)
     assert window.texture_slider.value() == -17
     window._set_busy(True)
+    application.processEvents()
     assert window._progress_bar.isVisible()
+    assert window.cancel_button.isVisible()
+    assert window.cancel_button.isEnabled()
+    assert window.cancel_button.text() == "Cancel preview"
+    assert window.preview_tabs.x() < window.cancel_button.x()
+    assert window.cancel_button.geometry().right() < window.preview_button.x()
+    right_sidebar = splitter.widget(2)
+    assert isinstance(right_sidebar, QScrollArea)
+    assert right_sidebar.width() == 245
+    assert right_sidebar.verticalScrollBar().maximum() == 0
+    assert 'QToolButton[role="reset"]' in window.styleSheet()
+    assert "QSpinBox::up-button" in window.styleSheet()
     window._set_busy(False)
     assert not window._progress_bar.isVisible()
     assert "#303030" in window.styleSheet()
+    window.close()
+    application.processEvents()
+
+
+def test_header_shows_reference_and_original_author_link() -> None:
+    application = QApplication.instance() or QApplication([])
+    adapter = SirilAdapter(FakeSirilHost(gradient_scene(8, 10)))
+    window = AceWindow(adapter, adapter.load_snapshot())
+    window.show()
+    application.processEvents()
+
+    labels = window.findChildren(QLabel)
+    assert window.findChild(QLabel, "aceLogo") is None
+    title = next(label for label in labels if label.text() == "Astro Contrast Enhancer")
+    title_metadata = next(
+        label for label in labels if label.text().startswith("  •  ACE for Siril")
+    )
+    subtitle = next(
+        label
+        for label in labels
+        if label.text().startswith("Multi-scale local contrast")
+    )
+    header = title.parentWidget().parentWidget()
+    assert header is not None
+    assert header.minimumHeight() == 48
+    assert (
+        title.mapTo(header, QPoint(0, 0)).x()
+        == subtitle.mapTo(header, QPoint(0, 0)).x()
+    )
+
+    assert title_metadata.text().startswith(
+        "  •  ACE for Siril 0.1.0-alpha.2  •  Port by Bryan Duke  •  "
+    )
+    assert 'href="https://acceleroto.com"' in title_metadata.text()
+    assert 'style="color: #f0cf63;">acceleroto.com' in title_metadata.text()
+    assert title_metadata.openExternalLinks()
+    assert (
+        title_metadata.textInteractionFlags()
+        & Qt.TextInteractionFlag.LinksAccessibleByMouse
+    )
+    assert "ACE reference 0.9.600" in title_metadata.text()
+    assert "font-size: 16px" in title.styleSheet()
+    assert title.sizePolicy().horizontalPolicy() == QSizePolicy.Policy.Maximum
+    assert title_metadata.property("role") == "muted"
+    assert title_metadata.sizePolicy().horizontalPolicy() == QSizePolicy.Policy.Maximum
+    assert title_metadata.font() == subtitle.font()
+    assert subtitle.text().startswith(
+        "Multi-scale local contrast for astrophotography  •  "
+        "Original ACE project author: Patrick A. Cosgrove  •  "
+    )
+    assert 'href="https://cosgrovescosmos.com"' in subtitle.text()
+    assert 'style="color: #f0cf63;">cosgrovescosmos.com' in subtitle.text()
+    assert subtitle.openExternalLinks()
+    assert (
+        subtitle.textInteractionFlags() & Qt.TextInteractionFlag.LinksAccessibleByMouse
+    )
+    assert (
+        subtitle.alignment() == Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
+    )
     window.close()
     application.processEvents()
 
@@ -81,7 +215,7 @@ def test_about_dialog_identifies_port_and_reference_versions(monkeypatch) -> Non
     window._show_about()
 
     assert captured["title"] == "About ACE for Siril"
-    assert "Port version 0.1.0-alpha.1" in captured["text"]
+    assert "Port version 0.1.0-alpha.2" in captured["text"]
     assert "ACE algorithm reference 0.9.600" in captured["text"]
     assert "Siril 1.4.4 on macOS" in captured["text"]
     assert "Quantitative PixInsight parity is not claimed." in captured["text"]
@@ -160,10 +294,12 @@ def test_before_after_switches_display_without_requesting_a_render(
         "request_preview",
         lambda *args, **kwargs: calls.append((args, kwargs)),
     )
+    button_width = window.before_after_button.width()
 
     window.before_after_button.click()
     assert window._show_before
     assert window.before_after_button.text() == "After"
+    assert window.before_after_button.width() == button_width
     assert window._current_preview_state is not None
     assert window._current_preview_state.show_before
     assert window.preview_canvas.pixmap is not None
@@ -172,6 +308,7 @@ def test_before_after_switches_display_without_requesting_a_render(
     window.before_after_button.click()
     assert not window._show_before
     assert window.before_after_button.text() == "Before"
+    assert window.before_after_button.width() == button_width
     assert window._current_preview_state is not None
     assert not window._current_preview_state.show_before
     assert calls == []
@@ -213,6 +350,9 @@ def test_apply_button_targets_active_image_and_closes_after_success(
     window._apply_current_image()
 
     assert window._apply_in_progress
+    assert window.cancel_button.text() == "Cancel apply"
+    assert window.cancel_button.isVisible()
+    assert window.cancel_button.isEnabled()
     assert not window.close_button.isEnabled()
     assert not window.apply_current_button.isEnabled()
     assert len(operations) == 1
@@ -353,11 +493,69 @@ def test_preview_zoom_controls_do_not_request_a_new_render() -> None:
     application.processEvents()
 
 
+def test_preview_footer_keeps_zoom_controls_stable_when_cursor_readout_changes() -> (
+    None
+):
+    application = QApplication.instance() or QApplication([])
+    adapter = SirilAdapter(FakeSirilHost(gradient_scene(8, 10)))
+    window = AceWindow(adapter, adapter.load_snapshot())
+    window._coordinator.cancel()
+    window.show()
+    application.processEvents()
+
+    stable_widgets = (
+        window.zoom_out_button,
+        window.zoom_fit_button,
+        window.zoom_one_button,
+        window.zoom_in_button,
+        window.zoom_readout,
+    )
+
+    def positions() -> tuple[tuple[int, int], ...]:
+        return tuple(
+            (
+                widget.mapTo(window, QPoint(0, 0)).x(),
+                widget.mapTo(window, QPoint(0, 0)).y(),
+            )
+            for widget in stable_widgets
+        )
+
+    initial_positions = positions()
+    window._on_source_position_changed(LassoPoint(4, 8))
+    application.processEvents()
+    assert window.cursor_readout.isVisible()
+    first_cursor_right = window.cursor_readout.mapTo(
+        window, QPoint(window.cursor_readout.width(), 0)
+    ).x()
+    assert positions() == initial_positions
+
+    window._on_source_position_changed(LassoPoint(4351, 936))
+    application.processEvents()
+    second_cursor_right = window.cursor_readout.mapTo(
+        window, QPoint(window.cursor_readout.width(), 0)
+    ).x()
+    assert positions() == initial_positions
+    assert first_cursor_right == second_cursor_right
+    assert window.cursor_readout.text() == "x 4351  y 936"
+
+    window.close()
+    application.processEvents()
+
+
 def test_ace_window_exposes_stock_style_controls_and_diagnostics() -> None:
     application = QApplication.instance() or QApplication([])
     adapter = SirilAdapter(FakeSirilHost(gradient_scene(8, 10)))
     window = AceWindow(adapter, adapter.load_snapshot())
     window._coordinator.cancel()
+
+    assert not hasattr(window, "protection_status_label")
+    assert window.starless_radio.isChecked()
+    assert window.star_protection_checkbox.isChecked()
+    assert window.halo_protection_checkbox.isChecked()
+    assert not window.star_protection_checkbox.isEnabled()
+    assert not window.halo_protection_checkbox.isEnabled()
+    assert window.background_protection_checkbox.isEnabled()
+    assert window.dark_patch_checkbox.isEnabled()
 
     assert [
         window.preview_tabs.tabText(index)
@@ -375,11 +573,27 @@ def test_ace_window_exposes_stock_style_controls_and_diagnostics() -> None:
 
     window.stars_radio.click()
     assert window._current_recipe().protection.input_type == "stars"
+    assert window.star_protection_checkbox.isEnabled()
+    assert window.halo_protection_checkbox.isEnabled()
+    window.starless_radio.click()
+    assert window._current_recipe().protection.input_type == "starless"
+    assert window.star_protection_checkbox.isChecked()
+    assert window.halo_protection_checkbox.isChecked()
+    assert not window.star_protection_checkbox.isEnabled()
+    assert not window.halo_protection_checkbox.isEnabled()
+    window.stars_radio.click()
     window.star_protection_checkbox.click()
     assert not window._current_recipe().protection.protect_stars
+    assert window.star_protection_checkbox.isEnabled()
+    assert not window.halo_protection_checkbox.isEnabled()
+    assert window.halo_protection_checkbox.isChecked()
     window.starless_radio.click()
     assert window._current_recipe().protection.input_type == "starless"
     assert not window._current_recipe().protection.protect_stars
+    assert window.star_protection_checkbox.isChecked() is False
+    assert window.halo_protection_checkbox.isChecked()
+    assert not window.star_protection_checkbox.isEnabled()
+    assert not window.halo_protection_checkbox.isEnabled()
 
     window.close()
     application.processEvents()
@@ -412,6 +626,44 @@ def test_local_selection_commit_creates_pending_then_ordered_pass() -> None:
     assert window._current_recipe().local_passes[0].params.clarity == 30
     assert "1 locals" in window.pass_viewer.count_label.text()
     assert window.protected_overlay_checkbox.isEnabled()
+
+    window.close()
+    application.processEvents()
+
+
+def test_pass_viewer_scrolls_locally_without_growing_right_sidebar() -> None:
+    application = QApplication.instance() or QApplication([])
+    adapter = SirilAdapter(FakeSirilHost(gradient_scene(100, 120)))
+    window = AceWindow(adapter, adapter.load_snapshot())
+    window._coordinator.cancel()
+    window.show()
+    application.processEvents()
+
+    local_pass = LocalPass(
+        params=EffectParameters(texture=100, clarity=150, dehaze=100),
+        lasso=LassoGeometry(
+            points=(
+                LassoPoint(10, 10),
+                LassoPoint(90, 10),
+                LassoPoint(90, 90),
+                LassoPoint(10, 90),
+            )
+        ),
+    )
+    window.pass_viewer.set_passes([local_pass] * 8)
+    application.processEvents()
+
+    splitter = window.findChild(QSplitter)
+    assert splitter is not None
+    right_sidebar = splitter.widget(2)
+    assert isinstance(right_sidebar, QScrollArea)
+    assert window.pass_viewer.list_widget.height() == 150
+    assert window.pass_viewer.list_widget.verticalScrollBar().maximum() > 0
+    assert window.pass_viewer.list_widget.horizontalScrollBar().maximum() == 0
+    assert right_sidebar.verticalScrollBar().maximum() == 0
+    overlay_scrollbar = right_sidebar.findChild(QScrollBar, "aceOverlayScrollBar")
+    assert overlay_scrollbar is not None
+    assert not overlay_scrollbar.isVisible()
 
     window.close()
     application.processEvents()

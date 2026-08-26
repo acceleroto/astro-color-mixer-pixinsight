@@ -380,6 +380,10 @@ class AdvancedPanel(QWidget):
 
         self.body = QWidget(self)
         self.body.setVisible(False)
+        self.body.setMinimumWidth(0)
+        self.body.setSizePolicy(
+            QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred
+        )
         grid = QGridLayout(self.body)
         grid.setContentsMargins(8, 3, 8, 6)
         grid.setHorizontalSpacing(8)

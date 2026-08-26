@@ -370,6 +370,7 @@ class AdvancedPanel(QWidget):
         super().__init__(parent)
         self._restoring = False
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.setMaximumWidth(266)
         self.toggle_button = QPushButton("Advanced settings  ▶", self)
         self.toggle_button.setCheckable(True)
         self.toggle_button.setChecked(False)

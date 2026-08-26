@@ -1,5 +1,7 @@
 # Astro Contrast Enhancer for Siril
 
+![ACE for Siril alpha screenshot](docs/images/ACE_for_Siril_alpha1_screenshot01.png)
+
 This `siril-port` branch is the development home for an unofficial, non-commercial Python port of Patrick A. Cosgrove's Astro Contrast Enhancer (ACE) for [Siril](https://siril.org/).
 
 The first public release is `0.1.0-alpha.1`, targeting ACE 0.9.600. It has

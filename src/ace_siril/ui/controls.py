@@ -376,6 +376,7 @@ class AdvancedPanel(QWidget):
         self.toggle_button.setSizePolicy(
             QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed
         )
+        self.toggle_button.setMaximumWidth(180)
         self.toggle_button.toggled.connect(self._toggle_body)
 
         self.body = QWidget(self)
